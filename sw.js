@@ -1,6 +1,6 @@
 /* 오프라인 실행용 서비스워커 (인터넷 주소로 열었을 때만 동작)
    파일을 수정하면 VERSION 숫자를 올려주세요. */
-const VERSION = 'jiho-toeic-202611281830'; // VERSION:AUTO
+const VERSION = 'jiho-toeic-202611291000'; // VERSION:AUTO
 const FILES = [
   './', './index.html', './css/style.css', './data/quotes.js', './js/store.js', './js/sound.js', './js/listen.js', './js/app.js', './js/words.js',
   './data/lc_util.js', './data/part1.js', './data/part1_02.js', './data/part1_03.js', './data/part1_04.js', './data/part1_05.js', './data/part2.js', './data/part2_02.js', './data/part2_03.js', './data/part2_04.js', './data/part2_05.js', './data/part2_06.js', './data/part2_07.js', './data/part2_08.js', './data/part2_09.js', './data/part2_10.js', './data/part3.js', './data/part3_02.js', './data/part3_03.js', './data/part3_04.js', './data/part3_05.js', './data/part3_06.js', './data/part3_07.js', './data/part3_08.js', './data/part3_09.js', './data/part3_10.js', './data/part4.js', './data/part4_02.js', './data/part4_03.js', './data/part4_04.js', './data/part4_05.js', './data/part4_06.js', './data/part4_07.js', './data/part4_08.js', './data/part4_09.js', './data/part4_10.js', './data/listen_directions.js', './data/listen_timing.js', './data/line_timing.js', './data/audio_index.js', './data/lc_packs.js', './data/part5.js', './data/part6.js', './data/part7.js',
@@ -110,7 +110,7 @@ const FILES = [
   // WORDS:END
   './images/part1/p1-01.jpg', './images/part1/p1-02.jpg', './images/part1/p1-03.jpg', './images/part1/p1-04.jpg', './images/part1/p1-05.jpg', './images/part1/p1-06.jpg', './images/part1/p1-07.jpg',
   './images/part1/p1-08.jpg', './images/part1/p1-09.jpg', './images/part1/p1-10.jpg', './images/part1/p1-11.jpg', './images/part1/p1-12.jpg', './images/part1/p1-13.jpg', './images/part1/p1-14.jpg',
-  './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
+  './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/apple-touch-icon.png', './icons/icon-512.png',
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

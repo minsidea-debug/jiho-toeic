@@ -442,3 +442,28 @@ mark { background: var(--hl); padding: 0 2px; border-radius: 3px; color: var(--h
 .script .sl { cursor: pointer; padding: 4px 8px; margin: 4px -8px 0; border-left: 3px solid transparent; transition: background-color .15s, border-color .15s; }
 .script .sl:hover { background: var(--pri-soft); }
 .script .sl.playing-line { background: var(--pri-soft); border-left-color: var(--pri); }
+
+/* ===== 아이폰(iOS) 보완 ===== */
+/* 입력칸 글자가 16px 보다 작으면 iOS 가 화면을 확대해 버림 → 최소 16px */
+@supports (-webkit-touch-callout: none) {
+  input, select, textarea { font-size: max(16px, 1rem) !important; }
+}
+/* 터치 화면에서는 눌렀다 뗀 뒤에도 '마우스 올림' 효과가 남는 문제 → 떠오름 효과 끄기 */
+@media (hover: none) {
+  .action:hover, .part:hover, .level-tab:hover, .choice:hover, .btn:hover, .seg label:hover span, .tabs button:hover,
+  .qgrid button:hover, .chip:hover, #nav a:hover, .pack-tab:hover, .script .sl:hover { transform: none !important; box-shadow: none !important; }
+}
+/* 홈 화면 앱으로 열었을 때 위쪽(다이내믹 아일랜드)·아래쪽(홈 막대) 여백 */
+@media (max-width: 800px) {
+  main { padding-top: max(16px, env(safe-area-inset-top)); }
+  .modal-wrap { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+}
+html { -webkit-text-size-adjust: 100%; }
+/* 아이폰 설치 안내 */
+.ios-tip { border-left: 4px solid var(--pri); }
+.ios-tip ol { margin: 6px 0 0 18px; padding: 0; }
+.ios-tip li { margin: 3px 0; }
+#toast { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none;
+  background: var(--text); color: var(--bg); padding: 10px 16px; font-size: 0.875rem; z-index: 1100; transition: opacity .2s, transform .2s; max-width: 90vw; text-align: center; }
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.modal-btns { flex-wrap: wrap; }

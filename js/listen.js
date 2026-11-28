@@ -10,7 +10,7 @@
   const LANG = { US: 'en-US', UK: 'en-GB', AU: 'en-AU', CA: 'en-CA' };
   const ABC = ['A', 'B', 'C', 'D'];
   let token = 0, playing = false, paused = false, audio = null, curKey = '';
-  const listeners = [], tickers = [];
+  const listeners = [], tickers = [], blockedListeners = [];
 
   function settings() { return (typeof Store !== 'undefined' && Store.data && Store.data.settings) || {}; }   // (Store 는 const 라 window.Store 로는 안 보임)
   function rate() { return settings().listenRate || 1; }
@@ -103,7 +103,11 @@
             el.currentTime = from;
             ['loadedmetadata', 'canplay', 'canplaythrough'].forEach(ev => el.addEventListener(ev, seek, { once: true }));
           }
-          el.play().then(() => loop(my)).catch(fallback);
+          el.play().then(() => loop(my)).catch(err => {
+            // 아이폰 등: 화면을 누르기 전 자동 재생은 막힘 → 멈춘 상태로 두고 '▶ 다시 듣기' 를 누르게 함
+            if (err && err.name === 'NotAllowedError') { if (my === token) { audio = null; setPlaying(false); blockedListeners.forEach(f => f()); } }
+            else fallback();
+          });
         };
         el.onended = () => { if (url0) URL.revokeObjectURL(url0); if (my === token) { audio = null; setTimeout(next, 600); } };
         el.onerror = fallback;
@@ -173,5 +177,5 @@
   // 속도를 바꾸면 재생 중인 음성 파일에도 바로 적용
   function applyRate() { if (audio) audio.defaultPlaybackRate = audio.playbackRate = rate(); }
 
-  window.Listen = { part1, part2, talk, directions, stop, pause, resume, state, onTick: f => tickers.push(f), sample, applyRate, voices: bestVoices, isPlaying: () => playing, onChange: f => listeners.push(f) };
+  window.Listen = { part1, part2, talk, directions, stop, pause, resume, state, onTick: f => tickers.push(f), onBlocked: f => blockedListeners.push(f), sample, applyRate, voices: bestVoices, isPlaying: () => playing, onChange: f => listeners.push(f) };
 })();

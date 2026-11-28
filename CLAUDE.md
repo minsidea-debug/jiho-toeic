@@ -38,6 +38,7 @@
 1. 리딩(Part 5·6·7) ✔
 2. 리스닝(Part 1~4, 기기 음성) ← 현재 (Part 1~4 완료)
 3. 갤럭시 S24: GitHub Pages 등에 올려 "홈 화면에 추가"(PWA). 기록은 설정 > 백업으로 이동
+4. 아이폰 14 Pro: 같은 PWA 를 Safari '홈 화면에 추가'로 설치 (앱스토어는 Mac·개발자 계정 필요해 제외). iOS 보완: apple-touch-icon(180)·입력칸 16px(확대 방지)·터치 hover 해제·자동 재생 막히면 안내 토스트·Wi-Fi 여부 직접 질문·홈 화면 설치 안내(`isIOS`, PC 시험용 `localStorage['jiho-test-ios']='1'`)
 
 ## 확인 방법
 `.claude/launch.json`의 `toeic-app`(python http.server 8765)으로 미리보기.

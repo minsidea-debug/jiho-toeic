@@ -132,6 +132,12 @@ Views.home = () => {
   $view.innerHTML = `
     <header class="page-head"><h1>안녕하세요, ${esc(userName())}님 👋</h1>
       <button class="btn ghost small mobile-only" data-act="nav" data-arg="#/settings">⚙️ 설정 (테마·글꼴·백업)</button></header>
+    ${isIOS && !isStandalone && !Store.data.settings.iosTipHidden ? `<section class="card ios-tip">
+      <div class="label-row"><b>📱 아이폰에 앱으로 설치하기</b><button class="btn ghost small" data-act="hideIosTip">닫기</button></div>
+      <ol class="small"><li><b>Safari</b>로 이 페이지를 열어 주세요 (크롬 앱에서는 안 될 수 있어요)</li>
+        <li>화면 아래 <b>공유 버튼(□↑)</b>을 누르고</li><li><b>'홈 화면에 추가'</b> → <b>추가</b>를 누르면 끝!</li></ol>
+      <p class="small muted">홈 화면의 아이콘으로 열면 주소창 없이 앱처럼 쓰이고, 인터넷 없이도 열려요. 소리가 안 나면 측면 무음 스위치를 확인해 주세요.</p>
+    </section>` : ''}
     ${todaysQuote()}
     <section class="grid3 home-stats">
       <div class="card stat"><div class="label">오늘 푼 문제</div><div class="big">${todayN}<small> / ${goal}</small></div>
@@ -816,6 +822,17 @@ function modal({ title, html, buttons }) {
   });
 }
 // 연결 종류: 'wifi' / 'cellular'(LTE·5G) / '' (알 수 없음 — PC 등)
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  || localStorage.getItem('jiho-test-ios') === '1';   // (PC 에서 아이폰 화면을 시험할 때만 쓰는 스위치)
+const isStandalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+/* ---------- 짧은 알림 (화면 아래 잠깐 표시) ---------- */
+function toast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+if (window.Listen && Listen.onBlocked) Listen.onBlocked(() => toast('🔈 소리를 들으려면 ▶ 버튼을 눌러 주세요'));
 const netType = () => (navigator.connection && navigator.connection.type) || '';
 
 /* ---------- 묶음 내려받기 ---------- */
@@ -832,7 +849,18 @@ async function downloadPack(i) {
     buttons: [{ label: '취소', value: false }, { label: '내려받기', primary: true, value: true }],
   });
   if (!ok) return;
-  if (netType() === 'cellular') {
+  // 아이폰은 Wi-Fi/모바일 데이터를 알려 주지 않음 → 직접 물어봄
+  let cellular = netType() === 'cellular';
+  if (!netType() && isIOS) {
+    const how = await modal({
+      title: '📶 지금 어떤 인터넷에 연결되어 있나요?',
+      html: '<p>아이폰은 앱이 연결 종류를 알 수 없어서 여쭤봐요.</p>',
+      buttons: [{ label: '취소', value: '' }, { label: '모바일 데이터 (LTE/5G)', value: 'cell' }, { label: 'Wi-Fi', primary: true, value: 'wifi' }],
+    });
+    if (!how) return;
+    cellular = how === 'cell';
+  }
+  if (cellular) {
     const again = await modal({
       title: '📱 모바일 데이터로 연결되어 있어요',
       html: `<p>지금 Wi-Fi가 아닌 <b>LTE/5G 모바일 데이터</b>로 연결되어 있어요.<br>${mb(pk.bytes)}를 받으면 데이터 요금이 나올 수 있습니다.</p><p><b>그래도 받으시겠습니까?</b></p>`,
@@ -875,6 +903,7 @@ async function downloadPack(i) {
   else {
     Store.setSetting('lcGot', Object.assign({}, lcGot(), { [i]: true }));
     Store.setSetting('lcPack', i);
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // 저장 공간이 부족해도 지우지 않게 요청
     if (window.Sound) Sound.correct();
     await modal({ title: '✓ 내려받기 완료', html: `<p><b>${pk.name}</b> 묶음을 저장했어요. 이제 이 묶음 문제로 공부합니다.</p>`, buttons: [{ label: '확인', primary: true }] });
   }
@@ -1114,6 +1143,7 @@ const Actions = {
     Store.setSetting('lcPack', i); Views.listening();
   },
   lcget(i) { downloadPack(+i); },
+  hideIosTip() { Store.setSetting('iosTipHidden', true); Views.home(); },
   voiceSample() { Listen.sample(document.getElementById('listenVoice').value); },
   lsplay(qid) {   // 대본 상자: 재생 ↔ 멈춤 ↔ 이어 듣기
     const st = Listen.state();

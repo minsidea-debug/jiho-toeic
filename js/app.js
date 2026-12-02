@@ -1361,21 +1361,16 @@ function showRefs() {
   const wrap = document.createElement('div');
   wrap.className = 'modal-wrap';
   wrap.innerHTML = `<div class="modal card refs" role="dialog" aria-modal="true" aria-label="참고 자료"><h3>📚 참고 자료</h3>
-    <div class="refs-main"><div class="refs-list" tabindex="0"><p class="small muted">문제·단어·음성을 만들 때 참고한 공개 자료입니다. 문제와 해설은 새로 썼으며 실제 시험 문제를 옮기지 않았습니다.</p>${list}</div>
-      <div class="refs-scroll"><button class="btn" data-d="-1" aria-label="위로">▲</button><button class="btn" data-d="1" aria-label="아래로">▼</button></div></div>
+    <div class="refs-list" tabindex="0"><p class="small muted">문제·단어·음성을 만들 때 참고한 공개 자료입니다. 문제와 해설은 새로 썼으며 실제 시험 문제를 옮기지 않았습니다.</p>${list}</div>
     <div class="refs-close"><button class="btn primary" data-close>닫기</button></div></div>`;
-  const box = wrap.querySelector('.refs-list'), up = wrap.querySelector('[data-d="-1"]'), dn = wrap.querySelector('[data-d="1"]');
-  const sync = () => { up.disabled = box.scrollTop <= 1; dn.disabled = box.scrollTop + box.clientHeight >= box.scrollHeight - 2; };
+  const box = wrap.querySelector('.refs-list');
   const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', close); };
   const onKey = e => { if (e.key === 'Escape') close(); };
   wrap.addEventListener('click', e => {
-    const d = e.target.closest('[data-d]');
-    if (d) box.scrollBy({ top: +d.dataset.d * box.clientHeight * 0.8, behavior: 'smooth' });
-    else if (e.target === wrap || e.target.closest('[data-close]')) close();
+    if (e.target === wrap || e.target.closest('[data-close]')) close();
   });
-  box.addEventListener('scroll', sync);
   document.addEventListener('keydown', onKey); window.addEventListener('hashchange', close);
-  document.body.appendChild(wrap); sync(); box.focus();
+  document.body.appendChild(wrap); box.focus();
 }
 
 $view.addEventListener('click', e => {

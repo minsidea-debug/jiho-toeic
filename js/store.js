@@ -5,6 +5,7 @@ const Store = (() => {
   const blank = () => ({
     version: 1,
     attempts: {},   // 문제ID → { n: 푼 횟수, c: 맞힌 횟수, last, pick, at }
+    round: {},      // 이번 바퀴에 이미 푼 문제ID → 1 (한 바퀴 다 돌면 그 파트만 비움)
     wrong: [],      // 오답노트 문제ID 목록
     vocab: [],      // { id, w, m, src, at, known }
     daily: {},      // 'YYYY-MM-DD' → { n, c }
@@ -19,7 +20,10 @@ const Store = (() => {
   });
   const merge = raw => {
     const b = blank();
+    // 예전 기록(백업)에는 round 가 없음 → 지금까지 푼 문제를 '이번 바퀴에 푼 것'으로 봄
+    const round = raw.round || Object.fromEntries(Object.keys(raw.attempts || {}).map(id => [id, 1]));
     return Object.assign(b, raw, {
+      round,
       settings: Object.assign(b.settings, raw.settings || {}),
       wordSettings: Object.assign(b.wordSettings, raw.wordSettings || {}),
     });
@@ -47,6 +51,7 @@ const Store = (() => {
       const a = d.attempts[id] || (d.attempts[id] = { n: 0, c: 0 });
       a.n++; if (ok) a.c++;
       a.last = ok ? 1 : 0; a.pick = pick; a.at = Date.now();
+      d.round[id] = 1;
       const day = d.daily[dayKey(Date.now())] || (d.daily[dayKey(Date.now())] = { n: 0, c: 0 });
       day.n++; if (ok) day.c++;
       const i = d.wrong.indexOf(id);
@@ -54,6 +59,7 @@ const Store = (() => {
       else if (i < 0) d.wrong.push(id);
       save();
     },
+    startRound(ids) { ids.forEach(id => delete d.round[id]); save(); },
     removeWrong(id) { d.wrong = d.wrong.filter(x => x !== id); save(); },
     addHistory(h) {
       d.history.push(h);
@@ -92,6 +98,10 @@ const Store = (() => {
       if (!o || o.app !== 'jiho-toeic' || !o.data) throw new Error('토익앱 백업 파일이 아닙니다.');
       d = merge(o.data); save();
     },
+    // 초기화 직전 자동 백업 (이 기기 안, 최근 1개) — 공간이 모자라면 false
+    stashBackup() { try { localStorage.setItem(KEY + '-stash', this.exportJSON()); return true; } catch (e) { return false; } },
+    stashInfo() { try { return JSON.parse(localStorage.getItem(KEY + '-stash')).exportedAt; } catch (e) { return null; } },
+    restoreStash() { this.importJSON(localStorage.getItem(KEY + '-stash')); localStorage.removeItem(KEY + '-stash'); },
     reset() { d = blank(); save(); },
   };
 })();

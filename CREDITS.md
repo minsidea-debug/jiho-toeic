@@ -190,3 +190,11 @@ CC BY-SA 4.0 조건에 따라, 위 목록을 바탕으로 만든 단어 데이�
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache License 2.0) 으로 직접 창작한 대본을 읽어 만든 음성입니다.
 - 실행 도구: [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx), MP3 변환: lameenc
 - 목소리: af_heart · af_bella · am_michael · am_fenrir (미국식), bf_emma · bf_isabella · bm_george · bm_fable (영국식)
+
+## 리딩 Part 5·6·7 추가 문제 (data/part5_02.js, part6_02~03.js, part7_02~03.js)
+- 문장·지문·보기·해설은 모두 새로 작성했습니다(실제 시험 문제를 옮기지 않음). 어휘는 위 NGSL·TSL·BSL 목록을 참고했습니다.
+- 일부 지문은 아래 미국 정부 공개 자료(U.S. Government Work, 저작권 없음)의 내용을 바탕으로 새로 썼습니다.
+  - National Park Service: Yosemite Hours, Muir Woods Fees & Passes, Volunteer (nps.gov)
+  - National Weather Service: Lightning Safety Tips (weather.gov)
+  - U.S. Small Business Administration: Write your business plan (sba.gov)
+  - USA.gov: Moving, Job Search, Consumer Complaints, Passports

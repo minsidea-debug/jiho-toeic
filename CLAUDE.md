@@ -8,6 +8,9 @@
   - Part 6 빈칸은 지문 안 `[[1]]`~`[[4]]`, 문제의 `blank` 번호와 일치
   - `answer`는 0~3 (A~D), 보기는 항상 4개, `id`는 중복 금지(학습 기록 키)
   - 문제는 직접 창작(ETS 기출 복제 금지)
+- 리딩 추가 묶음 `data/part5_02.js`·`part6_02~03.js`·`part7_02~03.js`: `data/rc_util.js` 의 `RC.p5 / RC.passages` 로 등록(첫 보기 = 정답, 자동으로 섞음). ID = 줄/지문 순서이므로 **중간 삽입·순서 바꾸기 금지**, 고친 뒤 `node sources/check_rc.js`
+- 출제: `js/app.js` `pickQids` – 한 바퀴(전체 문제)를 다 풀 때까지 중복 없이 뽑음(`Store` 의 `round`)
+- 설정 맨 아래: 기록 초기화 5번 묻기(`askReset`, 4번째 Yes 에 `Store.stashBackup`), 저작권 표시 → 참고 자료 팝업(`REFS`). **자료를 새로 참고하면 `REFS`·CREDITS.md 에 추가**
 - `data/part1.js` – 리스닝 Part 1 (사진 묘사). 세트 1개 = 문제 1개, `img`(images/part1/, StockSnap CC0 · 출처 CREDITS.md)·`voice`·`choicesKo`. 사진 추가 시 sw.js FILES 에도 추가
 - `data/part2.js` – 리스닝 Part 2 (질의응답) 문제. 리딩과 같은 `TOEIC_SETS`(세트 1개 = 문제 1개, part 2), 보기 3개, `voices`(US/UK/AU/CA)·`choicesKo` 추가. 형식은 파일 상단 주석
 - `data/part3.js` – 리스닝 Part 3 (짧은 대화). 세트 = 대화 1개 + 문제 3개, `script`([화자, 대사])·`ko`·`voices`·`graphic`(표 문제). Part 4 도 같은 형식(`data/part4.js`, 화자 1명)

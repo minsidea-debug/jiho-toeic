@@ -185,6 +185,7 @@ Views.setup = arg => {
   const p = +arg;
   if (!PART_INFO[p]) return go('#/reading');
   const info = PART_INFO[p];
+  const pool = poolSets(p), total = pool.reduce((n, s) => n + s.questions.length, 0), left = pool.reduce((n, s) => n + setLeft(s).length, 0);
   const counts = p === 1 ? [['6', '6문제'], ['10', '10문제'], ['all', '전체']]
     : p === 5 || p === 2
     ? [['10', '10문제'], ['20', '20문제'], ['all', '전체']]
@@ -202,19 +203,36 @@ Views.setup = arg => {
           <label><input type="radio" name="mode" value="test"><span>⏱️ 실전 모드<small>타이머 · 끝나고 채점</small></span></label>
         </div>
       </div>
-      <p class="small muted">안 푼 문제가 먼저 나오고, 다 풀었으면 섞어서 다시 나옵니다.</p>
+      <p class="small muted">🔄 이번 바퀴에 남은 문제 <b>${left || total} / ${total}</b> · 다 풀 때까지 같은 문제가 다시 나오지 않아요. 남은 수가 더 적으면 남은 만큼만 나옵니다. ('전체'는 처음부터 모두)</p>
       ${info.listen && LC_PACKS.length ? `<p class="small muted">📦 문제 묶음: <b>${LC_PACKS[curPack()].name}</b> (리스닝 메뉴에서 바꿀 수 있어요)</p>` : ''}
       ${info.listen ? '<p class="small muted">🔊 소리를 켜 주세요. 기기에 있는 영어 목소리로 읽어 줍니다. (연습 모드: 정답 확인 후 대본·해석 공개)</p>' : ''}
       <button class="btn primary big" data-act="start" data-arg="${p}">시작하기 →</button>
     </section>`;
 };
 
-function pickQids(part, count) {
-  const sets = Object.values(SETS).filter(s => s.part === part && (!isListenPart(part) || packOf(s) === curPack()));
-  const seen = s => s.questions.some(q => Store.data.attempts[q.id]);
-  const ordered = [...shuffle(sets.filter(s => !seen(s))), ...shuffle(sets.filter(seen))];
-  const chosen = count === 'all' ? ordered : ordered.slice(0, +count);
-  return chosen.flatMap(s => s.questions.map(q => q.id));
+/* ---------- 출제: 한 바퀴(전체 문제) 동안 중복 없이 ----------
+   - 이번 바퀴에 안 푼 문제만 무작위로 냄. 지문을 풀다 말았으면 남은 문제만 이어서 냄
+   - 남은 문제가 고른 수보다 적으면 남은 만큼만 내고 바퀴를 끝냄 (섞어서 채우지 않음)
+   - 다 풀었으면 새 바퀴. 최근에 푼 문제일수록 뒤쪽에 나오게 해서 바로 다시 나오지 않음
+   - fill: 미니 모의고사처럼 문제 수를 꼭 채울 때만, 푼 지 오래된 문제로 채움 */
+const poolSets = part => Object.values(SETS).filter(s => s.part === part && (!isListenPart(part) || packOf(s) === curPack()));
+const setLeft = s => s.questions.map(q => q.id).filter(id => !Store.data.round[id]);
+const lastAt = s => Math.max(...s.questions.map(q => (Store.data.attempts[q.id] || { at: 0 }).at || 0));
+function pickQids(part, count, fill) {
+  const sets = poolSets(part), ids = s => s.questions.map(q => q.id);
+  if (count === 'all') return shuffle(sets).flatMap(ids);
+  let fresh = shuffle(sets.filter(s => setLeft(s).length));
+  if (!fresh.length) {
+    Store.startRound(sets.flatMap(ids));
+    const old = sets.slice().sort((a, b) => lastAt(a) - lastAt(b)), cut = Math.ceil(old.length * 0.6);
+    fresh = [...shuffle(old.slice(0, cut)), ...shuffle(old.slice(cut))];
+  }
+  const out = fresh.slice(0, +count).flatMap(setLeft);
+  if (fill && fresh.length < +count) {
+    const rest = sets.filter(s => !fresh.includes(s)).sort((a, b) => lastAt(a) - lastAt(b));
+    out.push(...rest.slice(0, +count - fresh.length).flatMap(ids));
+  }
+  return out;
 }
 
 /* ============================================================
@@ -975,7 +993,8 @@ Views.settings = () => {
       <h3>앱 정보</h3>
       <p class="small">문제 수: Part 5 ${qidsOfPart(5).length} · Part 6 ${qidsOfPart(6).length} · Part 7 ${qidsOfPart(7).length} (총 ${Object.keys(Q).length}문제)</p>
       <button class="btn danger small" data-act="reset">학습 기록 전체 초기화</button>
-      <p class="small muted" style="margin-top:12px;text-align:center">2026 Copyleft by 지호 abba</p>
+      ${Store.stashInfo() ? `<button class="btn small" data-act="unstash">🛟 초기화 전 기록 되살리기 (${new Date(Store.stashInfo()).toLocaleString('ko-KR')})</button>` : ''}
+      <button class="copyleft" data-act="refs">2026 Copyleft by 지호 abba</button>
     </section>`;
   document.getElementById('importFile').addEventListener('change', e => {
     const f = e.target.files[0]; if (!f) return;
@@ -1112,7 +1131,7 @@ const Actions = {
   quick(kind) {
     if (kind === 'p2') return startSession({ title: 'Part 2 · 10문제', part: 2, qids: pickQids(2, 10), mode: 'practice' });
     if (kind === 'p5') startSession({ title: 'Part 5 · 10문제', part: 5, qids: pickQids(5, 10), mode: 'practice' });
-    else if (kind === 'mock') startSession({ title: '미니 모의고사', part: 0, qids: [...pickQids(5, 10), ...pickQids(6, 1), ...pickQids(7, 2)], mode: 'test' });
+    else if (kind === 'mock') startSession({ title: '미니 모의고사', part: 0, qids: [...pickQids(5, 10, true), ...pickQids(6, 1, true), ...pickQids(7, 2, true)], mode: 'test' });
     else if (kind === 'wrong') Actions.retryWrong('all');
     else if (kind === 'flash') go('#/flash');
   },
@@ -1263,11 +1282,101 @@ const Actions = {
   fontBigger() { setFontSize(Store.data.settings.fontSize + 1, true); },
   fontReset() { setFontSize(16, true); },
   reset() {
-    if (confirm('모든 학습 기록·오답·단어장이 삭제됩니다. 정말 초기화할까요?') && confirm('되돌릴 수 없습니다. 한 번 더 확인합니다.')) {
-      Store.reset(); go('#/home');
-    }
+    askReset();
   },
+  async unstash() {
+    const ok = await modal({ title: '🛟 되살리기', html: '<p>초기화하기 전 기록으로 돌아갑니다. <b>초기화한 뒤 새로 쌓은 기록은 사라져요.</b></p>',
+      buttons: [{ label: '취소', value: false, primary: true }, { label: '되살리기', value: true }] });
+    if (!ok) return;
+    try { Store.restoreStash(); applyPrefs(); go('#/home'); } catch (e) { alert('백업을 읽지 못했어요.'); }
+  },
+  refs() { showRefs(); },
 };
+
+/* ---------- 학습 기록 전체 초기화: 5번 묻기 (4번째 Yes 에서 조용히 백업, 5번째에 고백 후 초기화) ---------- */
+let resetting = false;
+async function askReset() {
+  if (resetting) return;
+  resetting = true;
+  try {
+    const n = Object.keys(Store.data.attempts).length, w = Object.keys(Store.data.words).length;
+    const asks = [
+      ['🧹 어라, 진심이세요?', `<p>문제 <b>${n}개</b>, 단어 <b>${w}개</b>의 기록을 몽땅 지우시려고요?<br>혹시 손가락이 미끄러진 거라면 모른 척해 드릴게요.</p>`],
+      ['🥺 정말요?', '<p>오답노트가 구석에서 훌쩍이고 있어요.<br>"우리 그동안 같이 틀려 왔잖아요…" 라는데요?</p>'],
+      ['😳 정말정말요?', '<p>단어장은 벌써 짐을 싸고 있어요.<br>지금이라도 붙잡으면 못 이기는 척 돌아올 겁니다.</p>'],
+      ['😱 정말정말정말요?', '<p>토익 시험지도 세 번은 안 물어보는데 저는 네 번째예요.<br>이 정도면 거의 말리는 겁니다. 그래도 지울까요?</p>'],
+      ['🫡 마지막으로 묻습니다', '<p>좋습니다, 그 결단력이면 900점도 거뜬하겠네요.<br>이번에 Yes를 누르면 <b>진짜로 지웁니다.</b> 뒤돌아보기 없기!</p>'],
+    ];
+    let saved = false;
+    for (let i = 0; i < 5; i++) {
+      const yes = await modal({ title: asks[i][0], html: asks[i][1] + `<p class="small muted">(${i + 1} / 5)</p>`,
+        buttons: [{ label: 'No, 살려 둘게요', value: false, primary: true }, { label: 'Yes', value: true }] });
+      if (!yes) return;
+      if (i === 3) saved = Store.stashBackup();
+    }
+    if (!saved) {   // 기기 안에 저장할 공간이 없으면 파일로
+      Actions.export();
+    }
+    await modal({ title: '🙊 고백할 게 있어요…', html: saved
+      ? '<p>사실 네 번째 Yes 때 <b>몰래 백업해 뒀어요.</b> 사람 일은 모르는 거니까요.</p><p>마음이 바뀌면 <b>설정 맨 아래 → 🛟 초기화 전 기록 되살리기</b>를 누르세요. 그럼 약속대로 깨끗이 지우겠습니다!</p>'
+      : '<p>몰래 백업하려다 저장 공간이 없어서 들켰어요. 대신 <b>백업 파일 저장</b>을 시작했습니다.</p><p><b>파일이 저장됐는지 확인한 뒤</b> 아래 버튼을 눌러 주세요. 그럼 약속대로 지우겠습니다!</p>',
+      buttons: [{ label: '용서하고 초기화', primary: true, value: true }] });
+    const lp = Store.data.settings.lcGot;   // 내려받은 리스닝 묶음 표시는 유지 (파일은 폰에 그대로 있음)
+    Store.reset(); Store.setSetting('lcGot', lp || {}); applyPrefs(); go('#/home');
+  } finally { resetting = false; }
+}
+
+/* ---------- 참고 자료 팝업 (저작권 표시를 누르면) ---------- */
+const REFS = [
+  ['단어·어휘 문제', [
+    ['New General Service List (NGSL) 1.2', 'https://www.newgeneralservicelist.com/new-general-service-list', 'CC BY-SA 4.0'],
+    ['TOEIC Service List (TSL) 1.2', 'https://www.newgeneralservicelist.com/toeic-service-list', 'CC BY-SA 4.0'],
+    ['New Academic Word List (NAWL) 1.2', 'https://www.newgeneralservicelist.com/new-academic-word-list', 'CC BY-SA 4.0'],
+    ['Business Service List (BSL) 1.20', 'https://www.newgeneralservicelist.com/business-service-list', 'CC BY-SA 4.0'],
+    ['ipa-dict (en_US)', 'https://github.com/open-dict-data/ipa-dict', 'MIT License'],
+  ]],
+  ['리딩 지문 (미국 정부 공개 자료)', [
+    ['National Park Service – Yosemite: Operating Hours & Seasons', 'https://www.nps.gov/yose/planyourvisit/hours.htm', 'U.S. Government Work'],
+    ['National Park Service – Muir Woods: Fees & Passes', 'https://www.nps.gov/muwo/planyourvisit/fees.htm', 'U.S. Government Work'],
+    ['National Park Service – Volunteer', 'https://www.nps.gov/subjects/volunteer/index.htm', 'U.S. Government Work'],
+    ['National Weather Service – Lightning Safety Tips', 'https://www.weather.gov/safety/lightning-tips', 'U.S. Government Work'],
+    ['U.S. Small Business Administration – Plan Your Business', 'https://www.sba.gov/business-guide/plan-your-business/write-your-business-plan', 'U.S. Government Work'],
+    ['USA.gov – Moving', 'https://www.usa.gov/moving', 'U.S. Government Work'],
+    ['USA.gov – Job Search', 'https://www.usa.gov/job-search', 'U.S. Government Work'],
+    ['USA.gov – Consumer Complaints', 'https://www.usa.gov/consumer-complaints', 'U.S. Government Work'],
+    ['USA.gov – Passports', 'https://www.usa.gov/passport', 'U.S. Government Work'],
+  ]],
+  ['리스닝 사진·음성', [
+    ['StockSnap', 'https://stocksnap.io', 'CC0 1.0 · Part 1 사진 140장'],
+    ['Openverse', 'https://openverse.org', '사진 검색'],
+    ['Kokoro-82M', 'https://huggingface.co/hexgrad/Kokoro-82M', 'Apache License 2.0 · AI 음성'],
+    ['kokoro-onnx', 'https://github.com/thewh1teagle/kokoro-onnx', 'AI 음성 실행 도구'],
+  ]],
+  ["Today's Quote", [['Quotable Data', 'https://github.com/quotable-io/data', '명언 1,000개']]],
+];
+function showRefs() {
+  let no = 0;
+  const list = REFS.map(([g, items]) => `<h4>${g}</h4>` + items.map(([name, url, note]) =>
+    `<div class="ref-item"><b>${++no}. ${esc(name)}</b><a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a><span class="small muted">${esc(note)}</span></div>`).join('')).join('');
+  const wrap = document.createElement('div');
+  wrap.className = 'modal-wrap';
+  wrap.innerHTML = `<div class="modal card refs" role="dialog" aria-modal="true" aria-label="참고 자료"><h3>📚 참고 자료</h3>
+    <div class="refs-main"><div class="refs-list" tabindex="0"><p class="small muted">문제·단어·음성을 만들 때 참고한 공개 자료입니다. 문제와 해설은 새로 썼으며 실제 시험 문제를 옮기지 않았습니다.</p>${list}</div>
+      <div class="refs-scroll"><button class="btn" data-d="-1" aria-label="위로">▲</button><button class="btn" data-d="1" aria-label="아래로">▼</button></div></div>
+    <div class="refs-close"><button class="btn primary" data-close>닫기</button></div></div>`;
+  const box = wrap.querySelector('.refs-list'), up = wrap.querySelector('[data-d="-1"]'), dn = wrap.querySelector('[data-d="1"]');
+  const sync = () => { up.disabled = box.scrollTop <= 1; dn.disabled = box.scrollTop + box.clientHeight >= box.scrollHeight - 2; };
+  const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', close); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  wrap.addEventListener('click', e => {
+    const d = e.target.closest('[data-d]');
+    if (d) box.scrollBy({ top: +d.dataset.d * box.clientHeight * 0.8, behavior: 'smooth' });
+    else if (e.target === wrap || e.target.closest('[data-close]')) close();
+  });
+  box.addEventListener('scroll', sync);
+  document.addEventListener('keydown', onKey); window.addEventListener('hashchange', close);
+  document.body.appendChild(wrap); sync(); box.focus();
+}
 
 $view.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
